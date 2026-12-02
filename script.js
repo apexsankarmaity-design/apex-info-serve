@@ -371,3 +371,87 @@ document.addEventListener("DOMContentLoaded", () => {
   layout();
   start();
 });
+
+
+// ===== Our Design Services slider (centre card larger, loops, autoplay) =====
+document.addEventListener("DOMContentLoaded", () => {
+  const stage = document.querySelector(".ds-stage");
+  if (!stage) return;
+
+  const section = stage.closest(".ds");
+  const cards   = [...stage.querySelectorAll(".ds-card")];
+  const dotsBox = section.querySelector(".ds-dots");
+  const prevBtn = section.querySelector(".ds-slider__arrow--prev");
+  const nextBtn = section.querySelector(".ds-slider__arrow--next");
+  const total   = cards.length;
+  const AUTOPLAY_MS = 3500;
+
+  let active = Math.min(1, total - 1);   // start with the 2nd card in the centre
+  const mod = (n, m) => ((n % m) + m) % m;
+
+  // Dots
+  const dots = cards.map((_, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("aria-label", `Show service ${i + 1}`);
+    b.addEventListener("click", () => { active = i; layout(); restart(); });
+    dotsBox.appendChild(b);
+    return b;
+  });
+
+  // Distance of side cards from the centre (% of card width)
+  const sideShift = () => (window.innerWidth <= 640 ? 120 : window.innerWidth <= 991 ? 100 : 108);
+
+  const layout = () => {
+    const shift = sideShift();
+    cards.forEach((card, i) => {
+      let off = mod(i - active, total);
+      if (off > total / 2) off -= total;            // -1 left, 0 centre, +1 right
+      const s = card.style;
+      card.classList.toggle("is-active", off === 0);
+      if (off === 0) {
+        s.setProperty("--x", "0%");  s.setProperty("--scale", 1.12);
+        s.setProperty("--op", 1);    s.setProperty("--z", 3);
+      } else if (Math.abs(off) === 1) {
+        s.setProperty("--x", `${off * shift}%`); s.setProperty("--scale", 0.95);
+        s.setProperty("--op", 1);    s.setProperty("--z", 2);
+      } else {
+        s.setProperty("--x", `${Math.sign(off) * shift * 1.8}%`); s.setProperty("--scale", 0.8);
+        s.setProperty("--op", 0);    s.setProperty("--z", 1);
+      }
+    });
+    dots.forEach((d, i) => d.classList.toggle("is-active", i === active));
+  };
+
+  const go = (step) => { active = mod(active + step, total); layout(); };
+
+  prevBtn.addEventListener("click", () => { go(-1); restart(); });
+  nextBtn.addEventListener("click", () => { go(1);  restart(); });
+
+  // Click a side card to bring it to the centre (its button only works when centred)
+  cards.forEach((card, i) => card.addEventListener("click", e => {
+    if (i !== active) { e.preventDefault(); active = i; layout(); restart(); }
+  }));
+
+  // Swipe on touch screens
+  let touchX = null;
+  stage.addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
+  stage.addEventListener("touchend", e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 40) { go(dx > 0 ? -1 : 1); restart(); }
+    touchX = null;
+  });
+
+  // Autoplay, paused on hover
+  let timer;
+  const stop  = () => clearInterval(timer);
+  const start = () => { stop(); timer = setInterval(() => go(1), AUTOPLAY_MS); };
+  const restart = start;
+  const slider = section.querySelector(".ds-slider");
+  slider.addEventListener("mouseenter", stop);
+  slider.addEventListener("mouseleave", start);
+  window.addEventListener("resize", layout);
+
+  layout();
+  start();
+});
